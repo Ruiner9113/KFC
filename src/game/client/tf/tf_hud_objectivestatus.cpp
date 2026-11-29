@@ -54,22 +54,22 @@ CTFHudObjectiveStatus::CTFHudObjectiveStatus( const char *pElementName )
 	: CHudElement( pElementName )
 	, BaseClass( NULL, "HudObjectiveStatus" ) 
 	, m_pFlagPanel( NULL )
+	, m_pTimePanel( NULL )
 	, m_pControlPointIconsPanel( NULL )
 	, m_pControlPointProgressBar( NULL )
 	, m_pEscortPanel( NULL )
 	, m_pMultipleEscortPanel( NULL )
-	, m_pTrainingPanel( NULL )
 	, m_pRobotDestructionPanel( NULL )
 {
 	Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
 
 	m_pFlagPanel = new CTFHudFlagObjectives( this, "ObjectiveStatusFlagPanel" );
+	m_pTimePanel = new CTFHudTimeStatus( this, "ObjectiveStatusTimePanel" );
 	m_pControlPointIconsPanel = NULL;
 	m_pControlPointProgressBar = new CControlPointProgressBar( this );
 	m_pEscortPanel = new CTFHudEscort( this, "ObjectiveStatusEscort" );
 	m_pMultipleEscortPanel = new CTFHudMultipleEscort( this, "ObjectiveStatusMultipleEscort" );
-	m_pTrainingPanel = new CTFHudTraining(this, "ObjectiveStatusTraining" );
 	m_pRobotDestructionPanel = NULL;
 	m_pHudPasstime = new CTFHudPasstime( this );
 
@@ -118,6 +118,11 @@ void CTFHudObjectiveStatus::Reset()
 		m_pFlagPanel->Reset();
 	}
 
+	if ( m_pTimePanel )
+	{
+		m_pTimePanel->Reset();
+	}
+
 	if ( m_pEscortPanel )
 	{
 		m_pEscortPanel->Reset();
@@ -152,35 +157,6 @@ CControlPointProgressBar *CTFHudObjectiveStatus::GetControlPointProgressBar( voi
 	return m_pControlPointProgressBar;
 }
 
-//=============================================================================
-// HPE_BEGIN
-// [msmith] Functions for training stuff.
-//=============================================================================
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CTFHudObjectiveStatus::SetTrainingText( char *text )
-{
-	if ( NULL == m_pTrainingPanel )
-  		return;
-
-	m_pTrainingPanel->SetTrainingText( text );
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CTFHudObjectiveStatus::SetTrainingObjective( char *text )
-{
-	if ( NULL == m_pTrainingPanel )
-		return;
-
-	m_pTrainingPanel->SetTrainingObjective( text );
-}
-//=============================================================================
-// HPE_END
-//=============================================================================
-
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -189,10 +165,6 @@ void CTFHudObjectiveStatus::SetVisiblePanels( void )
 	if ( !TFGameRules() )
 		return;
 
-	//=============================================================================
-	// HPE_BEGIN
-	// [msmith] Added stuff related to showing different HUDs for training.
-	//=============================================================================
 	int iGameType = TFGameRules()->GetGameType();
 	int iHudType = TFGameRules()->GetHUDType();
 
@@ -214,42 +186,6 @@ void CTFHudObjectiveStatus::SetVisiblePanels( void )
 					 && ( TFGameRules()->State_Get() != GR_STATE_TEAM_WIN ) 
 					 && ( TFGameRules()->State_Get() != GR_STATE_GAME_OVER ) );
 	}
-
-	//First check to see if we have an override HUD for the training simulation.
-	//If we do, ignore any other game play hud displays.
-	if ( iHudType == TF_HUDTYPE_TRAINING )
-	{
-		m_pTrainingPanel->SetVisible(true);
-		if ( m_pFlagPanel )
-		{
-			m_pFlagPanel->SetVisible( false );
-		}
-		
-		if ( m_pControlPointIconsPanel )
-		{
-			m_pControlPointIconsPanel->SetVisible( false );
-		}
-		
-		if ( m_pEscortPanel )
-		{
-			m_pEscortPanel->SetVisible( false );
-		}
-		
-		if ( m_pMultipleEscortPanel )
-		{
-			m_pMultipleEscortPanel->SetVisible( false );
-		}
-		
-		if ( m_pHudPasstime )
-		{
-			m_pHudPasstime->SetVisible( false );
-			m_pHudPasstime->SetEnabled( false );
-		}
-
-		return;
-	}
-
-	m_pTrainingPanel->SetVisible( TFGameRules()->IsTrainingHUDVisible() );
 
 	if ( m_pFlagPanel && m_pFlagPanel->IsVisible() != bCTFVisible )
 	{
@@ -322,6 +258,80 @@ void CTFHudObjectiveStatus::Think()
 		return;
 
 	SetVisiblePanels();
+
+	// check for an active timer and turn the time panel on or off if we need to
+	if ( m_pTimePanel )
+	{
+		// Don't draw in freezecam, or when the game's not running
+		C_BasePlayer* pPlayer = C_BasePlayer::GetLocalPlayer();
+		bool bDisplayTimer = !(pPlayer && pPlayer->GetObserverMode() == OBS_MODE_FREEZECAM);
+
+		if ( TeamplayRoundBasedRules()->IsInTournamentMode() && TeamplayRoundBasedRules()->IsInWaitingForPlayers() )
+		{
+			bDisplayTimer = false;
+		}
+
+		if ( bDisplayTimer )
+		{
+			// is the time panel still pointing at an active timer?
+			int iCurrentTimer = m_pTimePanel->GetTimerIndex();
+			CTeamRoundTimer* pTimer = dynamic_cast<CTeamRoundTimer*>(ClientEntityList().GetEnt( iCurrentTimer ));
+
+			if ( pTimer && !pTimer->IsDormant() && !pTimer->IsDisabled() && pTimer->ShowInHud() )
+			{
+				// the current timer is fine, make sure the panel is visible
+				bDisplayTimer = true;
+			}
+			else if ( ObjectiveResource() )
+			{
+				// check for a different timer
+				int iActiveTimer = ObjectiveResource()->GetTimerToShowInHUD();
+
+				pTimer = dynamic_cast<CTeamRoundTimer*>(ClientEntityList().GetEnt( iActiveTimer ));
+				bDisplayTimer = (iActiveTimer != 0 && pTimer && !pTimer->IsDormant());
+				m_pTimePanel->SetTimerIndex( iActiveTimer );
+			}
+		}
+
+		if ( bDisplayTimer && !TFGameRules()->ShowMatchSummary() )
+		{
+			if ( !TFGameRules()->IsInKothMode() )
+			{
+				if ( !m_pTimePanel->IsVisible() )
+				{
+					m_pTimePanel->SetVisible( true );
+
+					// If our spectator GUI is visible, invalidate its layout so that it moves the reinforcement label
+					if ( g_pSpectatorGUI )
+					{
+						g_pSpectatorGUI->InvalidateLayout();
+					}
+				}
+			}
+			else
+			{
+				bool bVisible = TeamplayRoundBasedRules()->IsInWaitingForPlayers();
+
+				if ( m_pTimePanel->IsVisible() != bVisible )
+				{
+					m_pTimePanel->SetVisible( bVisible );
+
+					// If our spectator GUI is visible, invalidate its layout so that it moves the reinforcement label
+					if ( g_pSpectatorGUI )
+					{
+						g_pSpectatorGUI->InvalidateLayout();
+					}
+				}
+			}
+		}
+		else
+		{
+			if ( m_pTimePanel->IsVisible() )
+			{
+				m_pTimePanel->SetVisible( false );
+			}
+		}
+	}
 }
 
 

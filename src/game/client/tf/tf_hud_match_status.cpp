@@ -30,8 +30,6 @@
 extern ConVar mp_winlimit;
 extern ConVar mp_tournament_stopwatch;
 
-ConVar tf_use_match_hud( "tf_use_match_hud", "1", FCVAR_ARCHIVE );
-
 using namespace vgui;
 
 void AddSubKeyNamed( KeyValues *pKeys, const char *pszName );

@@ -58,29 +58,19 @@ ActionResult< CTFBot >	CTFBotSeekAndDestroy::Update( CTFBot *me, float interval 
 		return Done( "Behavior duration elapsed" );
 	}
 
-	if ( TFGameRules()->IsInTraining() )
+	if ( me->IsCapturingPoint() )
 	{
-		// if the trainee has started capturing the point, assist them
-		if ( me->IsAnyPointBeingCaptured() )
-		{
-			return Done( "Assist trainee in capturing the point" );
-		}
+		return Done( "Keep capturing point I happened to stumble upon" );
 	}
-	else
+
+	if ( m_isPointLocked )
 	{
-		if ( me->IsCapturingPoint() )
-		{
-			return Done( "Keep capturing point I happened to stumble upon" );
-		}
+		CTeamControlPoint *point = me->GetMyControlPoint();
 
-		if ( m_isPointLocked )
+		if ( point && !point->IsLocked() )
 		{
-			CTeamControlPoint *point = me->GetMyControlPoint();
-
-			if ( point && !point->IsLocked() )
-			{
-				return Done( "The point just unlocked" );
-			}
+			return Done( "The point just unlocked" );
+	
 		}
 		
 		if ( !TFGameRules()->RoundHasBeenWon() && me->GetTimeLeftToCapture() < tf_bot_offense_must_push_time.GetFloat() )

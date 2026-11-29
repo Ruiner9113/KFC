@@ -14,8 +14,8 @@
 #include "tf_controls.h"
 #include "tf_imagepanel.h"
 #include "tf_hud_flagstatus.h"
+#include "tf_time_panel.h"
 #include "tf_hud_escort.h"
-#include "tf_hud_training.h"
 #include "hud_controlpointicons.h"
 #include "GameEventListener.h"
 
@@ -40,16 +40,6 @@ public:
 
 	CControlPointProgressBar *GetControlPointProgressBar( void );
 
-	//=============================================================================
-	// HPE_BEGIN
-	// [msmith] Functions for training stuff.
-	//=============================================================================
-	void SetTrainingText( char *msg);
-	void SetTrainingObjective (char *obj);
-	//=============================================================================
-	// HPE_END
-	//=============================================================================
-
 private:
 
 	void	SetVisiblePanels( void );
@@ -59,6 +49,7 @@ private:
 	float					m_flNextThink;
 
 	CTFHudFlagObjectives	*m_pFlagPanel;
+	CTFHudTimeStatus		*m_pTimePanel;
 	
 	CHudControlPointIcons	*m_pControlPointIconsPanel;
 	CControlPointProgressBar *m_pControlPointProgressBar;
@@ -66,15 +57,6 @@ private:
 	CTFHudMultipleEscort	*m_pMultipleEscortPanel;
 	class CTFHUDRobotDestruction	*m_pRobotDestructionPanel;
 	CTFHudPasstime			*m_pHudPasstime;
-	
-	//=============================================================================
-	// HPE_BEGIN:
-	// [msmith]	HUD for training stuff.
-	//=============================================================================
-	CTFHudTraining      *m_pTrainingPanel;
-	//=============================================================================
-	// HPE_END
-	//=============================================================================
 };
 
 #endif	// TF_HUD_OBJECTIVESTATUS_H
